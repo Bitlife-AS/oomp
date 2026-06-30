@@ -1,0 +1,166 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://ooml.org/schema/oomp.0.1.0.json",
+	"title": "OOMP 0.1.0 \u2014 OOML Multi-Pack schema",
+	"description": "JSON Schema for OOMP documents: namespace-scoped bundles of OOML class and attribute definition entries with shared defaults.",
+	"$defs": {
+		"semver": {
+			"type": "string",
+			"description": "A semantic version string: MAJOR.MINOR.TRIVIAL with optional pre-release and build metadata.",
+			"pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+		},
+		"namespace": {
+			"type": "string",
+			"description": "Reverse-domain namespace: one or more lowercase alphanumeric segments separated by dots.",
+			"pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$"
+		},
+		"entryKey": {
+			"type": "string",
+			"description": "An OOMP entry key: PascalCase local artefact name, '@', exact semver version. No namespace prefix.",
+			"pattern": "^[A-Z][A-Za-z0-9]*@(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+		},
+		"entry": {
+			"type": "object",
+			"description": "A single OOMP entry: any subset of OOML class or attribute definition properties (excluding fqn, ooml-document-identity properties that are package-level, and the entry's own name/version which are carried by the entry key and common/merge). All properties are optional at this level \u2014 defaults may come from 'common'.",
+			"properties": {
+				"ooml": {
+					"$ref": "#/$defs/semver",
+					"description": "OOML specification version. Usually supplied via 'common'."
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Free-form human-readable label. If omitted (after merge with 'common'), inferred from the entry key's local name."
+				},
+				"description": {
+					"type": "string",
+					"minLength": 1
+				},
+				"authors": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1
+					}
+				},
+				"license": {
+					"type": "string",
+					"minLength": 1
+				},
+				"deprecated": {
+					"type": "string",
+					"minLength": 1
+				}
+			},
+			"additionalProperties": true,
+			"not": {
+				"description": "Rule P08 (entry form of restriction): an entry MUST NOT carry a 'version' property \u2014 version is supplied exclusively via the entry key.",
+				"required": [
+					"version"
+				]
+			}
+		},
+		"commonBlock": {
+			"type": "object",
+			"description": "Default property values merged into every entry in 'classes' and 'attributes'. Per-entry values override common values on conflict. No property allow-list (rule: 5.3).",
+			"properties": {
+				"fqn": {
+					"not": {},
+					"description": "Rule P08: 'fqn' MUST NOT appear in common \u2014 it is always entry-specific (synthesized from namespace + entry key)."
+				},
+				"oomp": {
+					"not": {},
+					"description": "Rule P08: 'oomp' is a package-level property and MUST NOT appear in common."
+				},
+				"namespace": {
+					"not": {},
+					"description": "Rule P08: 'namespace' is a package-level property and MUST NOT appear in common."
+				},
+				"classes": {
+					"not": {},
+					"description": "Rule P08: 'classes' MUST NOT appear in common."
+				},
+				"attributes": {
+					"not": {},
+					"description": "Rule P08: 'attributes' MUST NOT appear in common."
+				},
+				"version": {
+					"not": {},
+					"description": "Rule P07: 'version' is always supplied via the entry key, never via common."
+				}
+			},
+			"additionalProperties": true
+		},
+		"classesMap": {
+			"type": "object",
+			"description": "Map of entry key (LocalName@version) to class entry.",
+			"propertyNames": {
+				"$ref": "#/$defs/entryKey"
+			},
+			"additionalProperties": {
+				"$ref": "#/$defs/entry"
+			}
+		},
+		"attributesMap": {
+			"type": "object",
+			"description": "Map of entry key (LocalName@version) to attribute definition entry.",
+			"propertyNames": {
+				"$ref": "#/$defs/entryKey"
+			},
+			"additionalProperties": {
+				"$ref": "#/$defs/entry"
+			}
+		}
+	},
+	"type": "object",
+	"properties": {
+		"oomp": {
+			"$ref": "#/$defs/semver",
+			"description": "The OOMP format version this document conforms to."
+		},
+		"namespace": {
+			"$ref": "#/$defs/namespace",
+			"description": "The package namespace shared by every artefact in this document."
+		},
+		"common": {
+			"$ref": "#/$defs/commonBlock"
+		},
+		"classes": {
+			"$ref": "#/$defs/classesMap"
+		},
+		"attributes": {
+			"$ref": "#/$defs/attributesMap"
+		}
+	},
+	"required": [
+		"oomp",
+		"namespace"
+	],
+	"additionalProperties": false,
+	"anyOf": [
+		{
+			"description": "Rule P03: at least one non-empty 'classes' map.",
+			"properties": {
+				"classes": {
+					"type": "object",
+					"minProperties": 1
+				}
+			},
+			"required": [
+				"classes"
+			]
+		},
+		{
+			"description": "Rule P03: at least one non-empty 'attributes' map.",
+			"properties": {
+				"attributes": {
+					"type": "object",
+					"minProperties": 1
+				}
+			},
+			"required": [
+				"attributes"
+			]
+		}
+	]
+}
